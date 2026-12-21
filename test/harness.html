@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Mądre Mistrzostwo – symulator klienta (test)</title>
+<style>
+  body{background:#111;color:#ddd;font:13px Arial;margin:0;padding:10px}
+  /* geometria jak w CSS gry (style.*.css): kolumny i dolny pasek wystają poza .skills-window */
+  .skills-window{position:relative;width:725px;height:445px;margin:20px 30px 40px;outline:1px dashed #555}
+  .skills-window>.left-column{position:absolute;top:-3px;bottom:16px;left:-9px;width:384px;background:#3a2c20}
+  .skills-window>.left-column>.list-label-wrapper{height:40px;position:absolute;left:9px;right:9px;background:#555}
+  .skills-window>.right-column{position:absolute;top:-3px;bottom:16px;left:375px;right:-10px;background:#33261b}
+  .skills-window>.right-column>.points-header-wrapper{height:40px;position:absolute;left:5px;right:5px;background:#555}
+  .skills-window>.bottom-part{height:42px;position:absolute;bottom:-25px;left:-9px;right:-10px;background:#1d150e}
+  .bottom-right{position:absolute;right:14px;bottom:6px;background:#5a2b8a;padding:5px 10px;border-radius:4px}
+  #battle{position:relative;margin-top:30px;height:60px;background:#222;border:1px solid #444;padding:4px}
+  #log{white-space:pre;font:11px monospace;background:#000;padding:6px;height:260px;overflow:auto}
+  button{margin:2px}
+</style>
+</head>
+<body>
+<div class="skills-window">
+  <div class="left-column"><div class="list-label-wrapper">Lista umiejętności</div></div>
+  <div class="right-column"><div class="points-header-wrapper">Mistrzostwo walk</div></div>
+  <div class="bottom-part"><div class="bottom-right">Reset punktów: 50</div></div>
+</div>
+<div>
+  <button id="openEd">Otwórz edytor (on_battleskills)</button>
+  <button id="closeEd">Zamknij edytor (on_skill_list)</button>
+  <button id="preset">Wczytaj bloki testowe</button>
+  <button id="fightQuick">PPM na potworze (ff=1)</button>
+  <button id="fightTurn">LPM na potworze (turowa)</button>
+  <button id="fightBers">Walka z Berserka (fast=1)</button>
+  <button id="fightGroup">PPM na grupie (2 potwory)</button>
+</div>
+<div id="battle" class="battle-controller">okno walki</div>
+<div id="log"></div>
+<script>
+(function(){
+  const logEl = document.getElementById('log');
+  const L = (...a) => { logEl.textContent += a.join(' ') + '\n'; logEl.scrollTop = 1e9; };
+  window.__L = L;
+  window.message = (t) => L('[message]', t);
+
+  const HERO = 100, MOB = -5, MOB2 = -6;
+  let S = null; // stan serwera
+  const skillsC = {
+    501: {id:501, name:'Fala leczenia', attr:9, cost:'20m', hotSlot:0},
+    502: {id:502, name:'Cios', attr:3, cost:'30e', hotSlot:1}
+  };
+
+  function mkW(d){ return Object.assign({getHpp(){return this.hpp}}, d); }
+  const battle = {
+    show:false, endBattleForMe:false, isAuto:0, warriorsList:{},
+    getAllBattleSkill(){ return skillsC; },
+    checkDisabled(){ return false; },
+    huntersCanAttack(t,n){ if(t) return !n; },
+    mageCanAttack(t,n){ if(t) return !n; },
+    huntersCanOneStep(){ return true; },
+    mageCanOneStep(){ return true; },
+    getBattleController(){ return [document.getElementById('battle')]; }
+  };
+  function applyF(f){
+    if (f.init) { battle.warriorsList = {}; battle.show = true; battle.endBattleForMe = false; }
+    if (f.w) for (const id in f.w) { battle.warriorsList[id] = Object.assign(battle.warriorsList[id] || mkW({id:+id}), f.w[id]); }
+    if (f.move != null && f.move < 0) battle.endBattleForMe = true;
+    if (f.close) { battle.show = false; battle.warriorsList = {}; }
+    if (f.m) for (const m of f.m) L('   log:', m);
+  }
+  const dispatcher = {
+    on_f(f){ applyF(f); },
+    on_battleskills(){ L('[gra] on_battleskills'); },
+    on_skill_list(){ L('[gra] on_skill_list'); }
+  };
+  const skillsWnd = {
+    MBEditor: null,
+    wnd: { $: { find: (sel) => [document.querySelector(sel)] } },
+    getSkills(){ return {
+      skill_501:{id:501,name:'Fala leczenia',type:'active',cLvl:5},
+      skill_502:{id:502,name:'Cios',type:'active',cLvl:3},
+      skill_503:{id:503,name:'Pasywka',type:'passive',cLvl:2},
+      skill_106:{id:106,name:'Mistrzostwo',type:'active',cLvl:1}
+    }; }
+  };
+  window.Engine = {
+    hero:{d:{id:HERO, nick:'Tester', prof:'p', lvl:120}},
+    buildsManager:{ getBuildsCommons: () => ({ getCurrentId: () => 1 }) },
+    battle, communication:{ dispatcher }, skills: skillsWnd
+  };
+
+  function respond(f){ setTimeout(() => Engine.communication.dispatcher.on_f(f), 30); }
+
+  function startBattle(opts){
+    S = { hero:{hpp:100, energy:100, mana:60, y:1, fast: opts.fast||0, cd:{}}, mob:{hpp:100, y:3}, turn:0, group: !!opts.group };
+    const w = {};
+    w[HERO] = {name:'Tester', lvl:120, prof:'p', npc:0, team:1, hpp:100, y:1, energy:100, energy0:100, mana:60, mana0:60, fast:S.hero.fast, ac:{cur:1000,bonus:0}, buffs:0, cooldowns:[], combo:0};
+    w[MOB] = {name:'Wilk', lvl:115, prof:'w', npc:1, team:2, hpp:100, y:3, ac:{cur:500,bonus:0}, buffs:0};
+    if (opts.group) w[MOB2] = {name:'Wilk 2', lvl:115, prof:'w', npc:1, team:2, hpp:100, y:3, ac:{cur:500}, buffs:0};
+    respond({init:1, w, skills:[], current:HERO, move:15, m:['0;0;txt=Rozpoczęła się walka']});
+  }
+  function heroW(){ return {hpp:S.hero.hpp, energy:S.hero.energy, mana:S.hero.mana, y:S.hero.y, fast:S.hero.fast, cooldowns:Object.entries(S.hero.cd).map(([k,v])=>[+k,v]), buffs: S.hero.hpp<50 ? 2 : 0}; }
+  function afterHero(msgs){
+    for (const k in S.hero.cd) if (S.hero.cd[k] > 0) S.hero.cd[k]--;
+    if (S.mob.hpp <= 0) {
+      respond({m: msgs.concat(['0;0;winner=Tester']), w:{[HERO]:heroW(), [MOB]:{hpp:0}}, endBattle:1, move:-1});
+      return;
+    }
+    respond({m: msgs, w:{[HERO]:heroW(), [MOB]:{hpp:S.mob.hpp, buffs:S.mob.hpp>60?16:0}}, current:MOB});
+    setTimeout(() => { // tura potwora
+      S.hero.hpp = Math.max(1, S.hero.hpp - 22);
+      S.hero.energy = Math.min(100, S.hero.energy + 10);
+      respond({m:[MOB + ';' + HERO + '=' + S.hero.hpp + ';+dmgd=220'], w:{[HERO]:heroW()}, current:HERO, move:15});
+    }, 120);
+  }
+  window._g = function(cmd, cb){
+    L('>> _g(' + cmd + ')');
+    let m;
+    if ((m = /^fight&a=attack&id=(-?\d+)(.*)$/.exec(cmd))) {
+      const ff = /&ff=1/.test(m[2]);
+      startBattle({fast: ff ? 1 : (window.__bers ? 1 : 0), group: window.__group});
+      window.__bers = false; window.__group = false;
+      return;
+    }
+    if (!S) return;
+    if (cmd === 'fight&a=f&enabled=0') { S.hero.fast = 0; respond({w:{[HERO]:{fast:0}}}); return; }
+    if (cmd === 'fight&a=f&enabled=1') { S.hero.fast = 1; respond({w:{[HERO]:{fast:1}}}); L('   [serwer] klasyczna szybka walka włączona'); return; }
+    const dist = Math.max(0, Math.abs(S.mob.y - S.hero.y) - 1);
+    if (cmd === 'fight&a=move') { S.hero.y++; afterHero([HERO + ';0;step=1']); return; }
+    if ((m = /^fight&a=strike&id=(-?\d+)$/.exec(cmd))) {
+      if (dist > 0) { L('   [serwer] odrzuca: za daleko'); return; }
+      S.mob.hpp -= 18; afterHero([HERO + ';' + MOB + '=' + Math.max(0,S.mob.hpp) + ';+dmgd=180']); return;
+    }
+    if ((m = /^fight&a=spell&s=(\d+)&id=(-?\d+)$/.exec(cmd))) {
+      const id = +m[1];
+      if (id === 501) {
+        if (S.hero.cd[501] > 0 || S.hero.mana < 20) { L('   [serwer] odrzuca Falę leczenia'); return; }
+        S.hero.mana -= 20; S.hero.cd[501] = 3; S.hero.hpp = Math.min(100, S.hero.hpp + 35);
+        afterHero([HERO + '=' + S.hero.hpp + ';' + HERO + ';tspell=Fala leczenia;skillId=501;heal=350']); return;
+      }
+      if (id === 502) {
+        if (dist > 0 || S.hero.energy < 30) { L('   [serwer] odrzuca Cios'); return; }
+        S.hero.energy -= 30; S.mob.hpp -= 30;
+        afterHero([HERO + ';' + MOB + '=' + Math.max(0,S.mob.hpp) + ';tspell=Cios;skillId=502;+dmgd=300']); return;
+      }
+    }
+    L('   [serwer] nieznane polecenie');
+  };
+
+  document.getElementById('openEd').onclick = () => { skillsWnd.MBEditor = { saveAndClose(){ L('[gra] saveAndClose'); skillsWnd.MBEditor = null; Engine.communication.dispatcher.on_skill_list(); } }; Engine.communication.dispatcher.on_battleskills({}); };
+  document.getElementById('closeEd').onclick = () => { skillsWnd.MBEditor = null; Engine.communication.dispatcher.on_skill_list(); };
+  document.getElementById('preset').onclick = () => {
+    const cfg = { v:1, mode:'smart', names:{}, blocks:[
+      { act:-2, op:'AND', items:[{t:'dist', cmp:'>', val:0}] },
+      { act:501, op:'OR', items:[
+        {t:'res', who:'me', res:'hpp', cmp:'<', val:40},
+        {g:true, op:'AND', items:[{t:'res', who:'me', res:'hpp', cmp:'<', val:60},{t:'res', who:'en', res:'hpp', cmp:'>', val:60}]}
+      ]},
+      { act:502, op:'AND', items:[{t:'prev', who:'me', is:false, act:'id:502'}] }
+    ]};
+    localStorage.setItem('madreMistrzostwo:cfg:' + location.hostname.split('.')[0].toLowerCase() + ':100:1', JSON.stringify(cfg));
+    L('[test] bloki testowe zapisane');
+  };
+  document.getElementById('fightQuick').onclick = () => _g('fight&a=attack&id=-5&ff=1');
+  document.getElementById('fightTurn').onclick = () => _g('fight&a=attack&id=-5');
+  document.getElementById('fightBers').onclick = () => { window.__bers = true; startBattle({fast:1}); };
+  document.getElementById('fightGroup').onclick = () => { window.__group = true; _g('fight&a=attack&id=-5&ff=1'); };
+})();
+</script>
+<script src="../madre-mistrzostwo.js"></script>
+</body>
+</html>
