@@ -1,4 +1,4 @@
-# Mądre Mistrzostwo walk – opis działania (wersja 0.3.2)
+# Mądre Mistrzostwo walk – opis działania (wersja 0.3.3)
 
 Dodatek do Margonem (nowy interfejs) instalowany przez Tampermonkey. W Tampermonkeyu jest tylko mały skrypt
 `madre-mistrzostwo.user.js`, który dołącza główny kod `madre-mistrzostwo.js` z tego repozytorium (przypięty do wersji).
@@ -66,7 +66,7 @@ Gdy wartość jest niedostępna (np. energia potwora – serwer jej nie wysyła)
 Okno umiejętności → przy Mistrzostwie walk **Edytuj**. Nad edytorem pojawiają się zakładki **Klasyczne** (oryginalna
 lista gry) i **Inteligentne** (bloki). Na dole: **Powrót** (zamyka edytor), **Używaj: Inteligentne / Klasyczne**
 oraz oryginalny przycisk resetu punktów. „Ustawienia dodatku” (zwijane): Przejmuj walki grupowe (domyślnie wł.),
-opóźnienie ruchu (domyślnie 350 ms), dziennik walk, eksport dziennika, kopiuj / wklej bloki.
+opóźnienie ruchu (domyślnie 0 ms – ruch od razu), dziennik walk, eksport dziennika, kopiuj / wklej bloki.
 
 Bloki zapisują się w `localStorage` przeglądarki osobno dla: **świat + postać + zestaw umiejętności**
 (klucz `madreMistrzostwo:cfg:<świat>:<id postaci>:<id zestawu>`). Paladyn i mag nie wchodzą sobie w drogę,

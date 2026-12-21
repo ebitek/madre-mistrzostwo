@@ -1,4 +1,4 @@
-// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.2).
+// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.3).
 // Ładowany przez skrypt Tampermonkeya madre-mistrzostwo.user.js (@require). Sam w sobie nie jest skryptem do instalacji.
 /*
  * Jak to działa (skrót, pełny opis w README.md):
@@ -18,7 +18,7 @@
 
   const W = window;
   const NS = 'madreMistrzostwo';
-  const VERSION = '0.3.2';
+  const VERSION = '0.3.3';
 
   // Identyfikatory specjalne z klienta gry (SkillsData.specificSkills).
   const ATTACK = -1;
@@ -151,8 +151,13 @@
     } catch (e) { return 1; }
   }
 
-  const defaultSettings = { berserk: true, groups: true, delay: 350, battleLog: true };
-  function getSettings() { return Object.assign({}, defaultSettings, store.get('settings', {})); }
+  // sv 2 (0.3.3, decyzja gracza): ruch bez opóźnienia – starsze zapisane 350 ms zamieniamy jednorazowo na 0
+  const defaultSettings = { sv: 2, groups: true, delay: 0, battleLog: true };
+  function getSettings() {
+    const st = store.get('settings', {}) || {};
+    if (st.sv !== 2) { st.sv = 2; st.delay = 0; delete st.berserk; store.set('settings', st); }
+    return Object.assign({}, defaultSettings, st);
+  }
   function setSettings(s) { store.set('settings', s); }
 
   const cfgKey = (bid) => `cfg:${worldName()}:${heroId()}:${bid == null ? buildId() : bid}`;
