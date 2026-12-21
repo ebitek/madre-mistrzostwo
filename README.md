@@ -1,4 +1,4 @@
-# Mądre Mistrzostwo walk – opis działania (wersja 0.3.0)
+# Mądre Mistrzostwo walk – opis działania (wersja 0.3.1)
 
 Dodatek do Margonem (nowy interfejs) instalowany przez Tampermonkey. W Tampermonkeyu jest tylko mały skrypt
 `madre-mistrzostwo.user.js`, który dołącza główny kod `madre-mistrzostwo.js` z tego repozytorium (przypięty do wersji).
@@ -98,7 +98,7 @@ Jeśli serwer nie odpowie na ruch w 2,5 s, dodatek uznaje go za odrzucony i wybi
 
 ## Dziennik walk
 
-Przy włączonej opcji każda walka trafia do `localStorage` (`madreMistrzostwo:battleLog`, ostatnie 100):
+Przy włączonej opcji każda walka trafia do `localStorage` (`madreMistrzostwo:battleLog`, ostatnie 60; od 0.3.1 także pełny log serwera `raw`, dane startowe wszystkich wojowników `warriors` i statystyki postaci `heroStats`; zapisywane są też walki bez Mądrego Mistrzostwa):
 przeciwnik, zestaw, wynik, a dla każdej mojej tury: numer, tura z rzędu, dystans, który blok wygrał, akcja,
 pominięte bloki z powodem, oraz migawka zasobów i statusów obu stron. „Eksport dziennika” zapisuje to jako JSON.
 

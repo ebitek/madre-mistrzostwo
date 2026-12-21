@@ -1,4 +1,4 @@
-// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.0).
+// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.1).
 // Ładowany przez skrypt Tampermonkeya madre-mistrzostwo.user.js (@require). Sam w sobie nie jest skryptem do instalacji.
 /*
  * Jak to działa (skrót, pełny opis w README.md):
@@ -18,7 +18,7 @@
 
   const W = window;
   const NS = 'madreMistrzostwo';
-  const VERSION = '0.3.0';
+  const VERSION = '0.3.1';
 
   // Identyfikatory specjalne z klienta gry (SkillsData.specificSkills).
   const ATTACK = -1;
@@ -392,6 +392,8 @@
     const msgs = Array.isArray(m) ? m : Object.keys(m).sort((x, y) => x - y).map((k) => m[k]);
     let prevActor = null, prevKind = null;
     for (const raw of msgs) {
+      // pełny log walki z serwera (obrażenia, krytyki, leczenie, absorpcja) – do analizy walk
+      if (B.record && B.record.raw && B.record.raw.length < 3000) B.record.raw.push(String(raw));
       const pm = parseMsg(raw);
       if (!pm) continue;
       if (B.record && 'winner' in pm.kv) B.record.winner = pm.kv.winner;
@@ -624,7 +626,11 @@
       B.heroId = heroId();
       B.buildId = buildId();
       B.cfg = loadCfg(B.buildId);
-      if (getSettings().battleLog) B.record = { ts: Date.now(), world: worldName(), hero: B.heroId, build: B.buildId, turns: [], winner: null };
+      if (getSettings().battleLog) {
+        B.record = { ts: Date.now(), world: worldName(), hero: B.heroId, build: B.buildId, turns: [], winner: null, raw: [], warriors: {} };
+        // statystyki własnej postaci z chwili rozpoczęcia walki
+        try { const d = E().hero.d; B.record.heroStats = JSON.parse(JSON.stringify(d.warrior_stats || d.stats || null)); B.record.heroLvl = d.lvl; B.record.heroProf = d.prof; } catch (e) { /* brak danych */ }
+      }
     }
   }
 
@@ -639,6 +645,8 @@
     if (!B.inBattle) return;
 
     if (f.w) {
+      // surowe dane wojowników z serwera (pierwszy pakiet = stan startowy: życie, pancerz, odporności…)
+      if (B.record && B.record.warriors) for (const id in f.w) if (!B.record.warriors[id]) { try { B.record.warriors[id] = JSON.parse(JSON.stringify(f.w[id])); } catch (e) { /* pomiń */ } }
       for (const id in f.w) {
         const w = W_(id);
         const ac = acOf(w);
@@ -650,7 +658,7 @@
       if (tc.ok) B.enemyId = tc.enemyId;
       if (B.record && tc.ok) {
         const en = W_(tc.enemyId);
-        if (en) B.record.enemy = { name: en.name, lvl: en.lvl, prof: en.prof, npc: !!en.npc };
+        if (en) B.record.enemy = { id: tc.enemyId, name: en.name, lvl: en.lvl, prof: en.prof, npc: !!en.npc };
       }
     }
 
@@ -706,15 +714,16 @@
   function finishBattle(f) {
     clearTimers();
     B.phase = 'idle';
-    if (B.record && B.record.turns.length) {
+    if (B.record && (B.record.turns.length || (B.record.raw && B.record.raw.length))) {
       const nick = (() => { try { return E().hero.d.nick; } catch (e) { return null; } })();
       B.record.result = B.record.winner == null ? null : (B.record.winner === nick ? 'win' : (B.record.winner === '?' ? 'draw' : 'lose'));
       B.record.smart = B.smart;
       B.record.origin = B.origin;
       const all = store.get('battleLog', []);
       all.push(B.record);
-      while (all.length > 100) all.shift();
-      store.set('battleLog', all);
+      while (all.length > 60) all.shift(); // surowe logi są większe
+      // przy braku miejsca w localStorage wypadają najstarsze walki
+      for (;;) { try { localStorage.setItem(NS + ':battleLog', JSON.stringify(all)); break; } catch (e) { if (all.length <= 1) { warn('dziennik: brak miejsca', e); break; } all.shift(); } }
     }
     B.record = null;
     if (f && f.close) { B.inBattle = false; B.smart = false; }
