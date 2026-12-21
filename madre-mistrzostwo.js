@@ -1,4 +1,4 @@
-// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.1).
+// Mądre Mistrzostwo walk – główny kod dodatku (wersja 0.3.2).
 // Ładowany przez skrypt Tampermonkeya madre-mistrzostwo.user.js (@require). Sam w sobie nie jest skryptem do instalacji.
 /*
  * Jak to działa (skrót, pełny opis w README.md):
@@ -18,7 +18,7 @@
 
   const W = window;
   const NS = 'madreMistrzostwo';
-  const VERSION = '0.3.1';
+  const VERSION = '0.3.2';
 
   // Identyfikatory specjalne z klienta gry (SkillsData.specificSkills).
   const ATTACK = -1;
@@ -329,7 +329,9 @@
       if (id === hid) continue;
       (list[id].team === hero.team ? allies : enemies).push(id);
     }
-    return { ok: allies.length === 0 && enemies.length === 1, enemyId: enemies[0] || null, hero, allies, enemies,
+    // decyzja gracza (21.12): dodatek działa TYLKO w walkach z graczami – z potworami zawsze zwykła Szybka walka gry
+    const pvp = enemies.length > 0 && enemies.every((id) => !Number(list[id].npc));
+    return { ok: allies.length === 0 && enemies.length === 1, enemyId: enemies[0] || null, hero, allies, enemies, pvp,
       group: enemies.length > 0 && !(allies.length === 0 && enemies.length === 1) };
   }
 
@@ -654,7 +656,7 @@
       }
       const tc = teamCheck();
       B.is1v1 = tc.ok;
-      B.supported = tc.ok || (tc.group && !!getSettings().groups);
+      B.supported = tc.pvp && (tc.ok || (tc.group && !!getSettings().groups));
       if (tc.ok) B.enemyId = tc.enemyId;
       if (B.record && tc.ok) {
         const en = W_(tc.enemyId);
@@ -667,15 +669,9 @@
       if (B.quickRequested) {
         if (B.supported) B.smart = true;
         else {
-          // walka grupowa przy wyłączonej opcji – oddajemy walkę zwykłej Szybkiej walce
+          // walka z potworem albo grupowa przy wyłączonej opcji – oddajemy walkę zwykłej Szybkiej walce
           send('fight&a=f&enabled=1');
-          notify('Mądre mistrzostwo: walki grupowe są wyłączone w ustawieniach – włączam zwykłą Szybką walkę.');
         }
-      } else if (getSettings().berserk && B.is1v1) {
-        // ZAŁOŻENIE: walka z Berserka startuje bez kliknięcia gracza, z włączoną szybką walką (fast > 0)
-        const hero = snap(W_(B.heroId));
-        const en = snap(W_(B.enemyId));
-        if (hero && en && en.npc && hero.fast > 0) { B.smart = true; B.origin = 'berserk'; }
       }
     }
 
@@ -732,7 +728,7 @@
   // Kliknięcie "Szybka walka" w oknie walki (lub klawisz F) przy aktywnym trybie Inteligentnym.
   function toggleSmartInBattle() {
     const tc = teamCheck();
-    const supported = tc.ok || (tc.group && !!getSettings().groups);
+    const supported = tc.pvp && (tc.ok || (tc.group && !!getSettings().groups));
     if (!supported) return false; // walka grupowa przy wyłączonej opcji – niech działa zwykła szybka walka
     if (!B.inBattle) { B.inBattle = true; B.heroId = heroId(); B.buildId = buildId(); B.cfg = loadCfg(B.buildId); }
     if (tc.ok) B.enemyId = tc.enemyId;
@@ -760,7 +756,8 @@
     if (!cfg || cfg.mode !== 'smart') return cmd;
 
     // PPM na przeciwniku / skrót "Szybka walka z potworem": fight&a=attack&id=...&ff=1
-    if (/^fight&a=attack&/.test(cmd) && /&ff=1(?=&|$)/.test(cmd)) {
+    const atkId = /^fight&a=attack&id=(-?\d+)/.exec(cmd);
+    if (atkId && Number(atkId[1]) > 0 && /&ff=1(?=&|$)/.test(cmd)) { // tylko gracze (potwory mają ujemne id)
       pendingQuick = Date.now();
       return cmd.replace(/&ff=1(?=&|$)/, '');
     }
@@ -822,7 +819,7 @@
       badge.addEventListener('click', () => {
         const cfg = B.cfg || loadCfg();
         if (cfg.mode !== 'smart') { notify('Mądre mistrzostwo: dla tego zestawu wybrano „Klasyczne”.'); return; }
-        if (!toggleSmartInBattle()) notify('Mądre mistrzostwo: walki grupowe są wyłączone w ustawieniach dodatku.');
+        if (!toggleSmartInBattle()) notify('Mądre mistrzostwo działa tylko w walkach z graczami (walki grupowe: ustawienia dodatku).');
       });
       let host = null;
       try { host = b.getBattleController && b.getBattleController()[0]; } catch (e) { host = null; }
@@ -1078,7 +1075,6 @@
     };
     const delay = numInput(s.delay, (v) => { const ns = getSettings(); ns.delay = Math.max(0, Math.min(5000, parseInt(v, 10) || 0)); setSettings(ns); });
     const body = el('div', { class: 'mm-settings-body' }, [
-      chk('berserk', 'Przejmuj walki z Berserkiem'),
       chk('groups', 'Przejmuj walki grupowe'),
       el('label', { class: 'mm-chk' }, ['Opóźnienie ruchu (ms) ', delay]),
       chk('battleLog', 'Zapisuj dziennik walk'),

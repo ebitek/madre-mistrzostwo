@@ -1,4 +1,4 @@
-# Mądre Mistrzostwo walk – opis działania (wersja 0.3.1)
+# Mądre Mistrzostwo walk – opis działania (wersja 0.3.2)
 
 Dodatek do Margonem (nowy interfejs) instalowany przez Tampermonkey. W Tampermonkeyu jest tylko mały skrypt
 `madre-mistrzostwo.user.js`, który dołącza główny kod `madre-mistrzostwo.js` z tego repozytorium (przypięty do wersji).
@@ -65,7 +65,7 @@ Gdy wartość jest niedostępna (np. energia potwora – serwer jej nie wysyła)
 
 Okno umiejętności → przy Mistrzostwie walk **Edytuj**. Nad edytorem pojawiają się zakładki **Klasyczne** (oryginalna
 lista gry) i **Inteligentne** (bloki). Na dole: **Powrót** (zamyka edytor), **Używaj: Inteligentne / Klasyczne**
-oraz oryginalny przycisk resetu punktów. „Ustawienia dodatku” (zwijane): Przejmuj walki z Berserkiem (domyślnie wł.),
+oraz oryginalny przycisk resetu punktów. „Ustawienia dodatku” (zwijane): Przejmuj walki grupowe (domyślnie wł.),
 opóźnienie ruchu (domyślnie 350 ms), dziennik walk, eksport dziennika, kopiuj / wklej bloki.
 
 Bloki zapisują się w `localStorage` przeglądarki osobno dla: **świat + postać + zestaw umiejętności**
@@ -75,16 +75,16 @@ dodanie pierwszego bloku przełącza go na „Inteligentne”.
 
 ## Kiedy bloki prowadzą walkę
 
-Tylko gdy dla bieżącego zestawu wybrano **Inteligentne**. Walki **1 na 1** zawsze, a **grupowe**, gdy włączona jest opcja
+Tylko gdy dla bieżącego zestawu wybrano **Inteligentne** i **tylko w walkach z graczami** (od 0.3.2; z potworami zawsze działa
+zwykła Szybka walka gry, łącznie z F i PPM). Walki **1 na 1** zawsze, a **grupowe**, gdy włączona jest opcja
 „Przejmuj walki grupowe” (domyślnie wł.). Bloki wybierają ruch tylko za moją postać.
 
-1. **PPM na przeciwniku** (oraz skrót „Szybka walka z potworem”): klient wysyła `fight&a=attack&id=…&ff=1`.
+1. **PPM na graczu**: klient wysyła `fight&a=attack&id=…&ff=1`.
    Dodatek usuwa `&ff=1`, więc walka rusza jako turowa, i od pierwszej tury prowadzą ją bloki.
 2. **Przycisk „Szybka walka” w oknie walki / klawisz F** (`fight&a=f&enabled=1`): zamiast włączać szybką walkę serwera,
    dodatek przejmuje walkę. **Ponowne kliknięcie oddaje turę graczowi.** Ten sam przełącznik jest na pasku
    „Mądre mistrzostwo: WŁ./WYŁ.” nad oknem walki (pokazuje też ostatnią decyzję; dymek – pominięte bloki).
-3. **Berserk** (opcja „Przejmuj walki z Berserkiem”): walka, która zaczęła się bez kliknięcia gracza, z potworem,
-   z włączoną po stronie serwera szybką walką → dodatek wyłącza szybką walkę serwera (`fight&a=f&enabled=0`) i gra blokami.
+3. **Berserk** dotyczy potworów, więc od 0.3.2 dodatek go nie przejmuje.
 
 Gracz cały czas może sam klikać akcje. Przy wyłączonej opcji walk grupowych walka grupowa idzie zwykłą Szybką walką.
 
@@ -106,8 +106,7 @@ pominięte bloki z powodem, oraz migawka zasobów i statusów obu stron. „Eksp
 
 Wszystko poza poniższym jest wzięte wprost z kodu klienta gry (wersja `main.min.CbZruYO9.js` z 17.12.2026).
 
-1. **Berserk** – walka z Berserka przychodzi jako walka z włączoną szybką walką (`fast > 0`) bez kliknięcia gracza.
-   Jeśli serwer rozgrywa ją od razu w całości (tryb `auto`), nie da się jej przejąć.
+1. **Gracz czy potwór** – rozpoznawane po polu `npc` wojownika (potwory mają też ujemne id w `fight&a=attack`).
 2. **Rozpoznawanie akcji z logu**: wpis z `skillId`/`tspell`/`prepare` = umiejętność, `step` = krok,
    obrażenia/unik/blok/parowanie bez umiejętności = zwykły atak. Przy nietypowych umiejętnościach może się mylić.
 3. **Umiejętności tylko z dystansu** – w kodzie klienta nie ma takiej flagi; serwer je odrzuci, a dodatek po 2,5 s
@@ -122,5 +121,5 @@ Wszystko poza poniższym jest wzięte wprost z kodu klienta gry (wersja `main.mi
 `test/harness.html` – symulator klienta (atrapa `Engine` i serwera) do sprawdzenia logiki i wyglądu bez gry.
 Uruchomienie: `python -m http.server 8791` i otwarcie
 `http://127.0.0.1:8791/test/harness.html`. Sprawdzone: przejęcie PPM, krok gdy daleko, leczenie z grupą LUB/ORAZ,
-„nie powtarzaj tej samej umiejętności”, walka grupowa (cel, klątwa na sojuszniku danej profesji, liczenie Podwójnych dechów drużyny), Berserk, przełączanie w oknie walki,
+„nie powtarzaj tej samej umiejętności”, walka grupowa (cel, klątwa na sojuszniku danej profesji, liczenie Podwójnych dechów drużyny), z potworami zwykła szybka walka (PPM, F, Berserk), przełączanie w oknie walki,
 odrzucona umiejętność, zapis bloków, zakładki i powrót do edytora gry.
